@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - User Management</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <h1>User Management System</h1>
+        <div class="user-session">
+            <button type="button" id="themeToggleBtn" class="theme-toggle-btn" aria-label="Switch to dark mode">
+                <span id="themeIcon" aria-hidden="true">🌙</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="login-container">
+        <div class="card">
+            <h2>Sign In</h2>
+            <div id="loginAlert" class="alert alert-danger"></div>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="loginEmail">Email</label>
+                    <input type="email" id="loginEmail" name="email" required placeholder="admin@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" name="password" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">Login</button>
+            </form>
+            <div style="margin-top: 1rem; text-align: center; font-size: 0.9rem;">
+                Don't have an account? <a href="#" id="openRegisterFromLogin">Register here</a>
+            </div>
+            <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted);">
+                <strong>Demo Accounts:</strong><br>
+                Admin: admin@example.com / admin123<br>
+                Editor: editor@example.com / editor123<br>
+                User: user@example.com / user123
+            </div>
+        </div>
+    </div>
+
+    <!-- Registration Modal -->
+    <div id="registerModal" class="modal-backdrop">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Register New Account</h3>
+                <button type="button" class="close-btn" data-close="registerModal">&times;</button>
+            </div>
+            <div id="regGeneralAlert" class="alert"></div>
+            <form id="registerForm" novalidate>
+                <div class="form-group">
+                    <label for="regFirstName">First Name</label>
+                    <input type="text" id="regFirstName" name="firstName">
+                    <span class="error-text" data-error="firstName"></span>
+                </div>
+                <div class="form-group">
+                    <label for="regLastName">Last Name</label>
+                    <input type="text" id="regLastName" name="lastName">
+                    <span class="error-text" data-error="lastName"></span>
+                </div>
+                <div class="form-group">
+                    <label for="regEmail">Email</label>
+                    <input type="email" id="regEmail" name="email">
+                    <span class="error-text" data-error="email"></span>
+                </div>
+                <div class="form-group">
+                    <label for="regPassword">Password</label>
+                    <input type="password" id="regPassword" name="password">
+                    <span class="error-text" data-error="password"></span>
+                </div>
+                <div class="form-group">
+                    <label for="regAge">Age</label>
+                    <input type="number" id="regAge" name="age">
+                    <span class="error-text" data-error="age"></span>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close="registerModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Register</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const THEME_STORAGE_KEY = 'theme';
+
+        function getPreferredTheme() {
+            const saved = localStorage.getItem(THEME_STORAGE_KEY);
+            if (saved === 'dark' || saved === 'light') {
+                return saved;
+            }
+            return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+        }
+
+        function applyTheme(theme) {
+            const normalized = theme === 'dark' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', normalized);
+            localStorage.setItem(THEME_STORAGE_KEY, normalized);
+
+            const isDark = normalized === 'dark';
+            const toggleBtn = document.getElementById('themeToggleBtn');
+            const iconEl = document.getElementById('themeIcon');
+            const labelEl = document.getElementById('themeLabel');
+
+            if (iconEl) iconEl.textContent = isDark ? '☀️' : '🌙';
+            if (labelEl) labelEl.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+            if (toggleBtn) {
+                toggleBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+            }
+        }
+
+        applyTheme(getPreferredTheme());
+
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+            const current = document.documentElement.getAttribute('data-theme') || 'light';
+            applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+
+        function clearRegisterErrors(form) {
+            form.querySelectorAll('.error-text').forEach(el => {
+                el.textContent = '';
+            });
+            form.querySelectorAll('.input-error').forEach(el => {
+                el.classList.remove('input-error');
+            });
+        }
+
+        function showRegisterErrors(form, errors) {
+            if (!errors) return;
+            Object.entries(errors).forEach(([field, msg]) => {
+                const span = form.querySelector(`[data-error="${field}"]`);
+                if (span) span.textContent = msg;
+                const input = form.querySelector(`[name="${field}"]`);
+                if (input) input.classList.add('input-error');
+            });
+        }
+
+        function validateRegistration(form) {
+            const errors = {};
+            const firstName = form.firstName.value.trim();
+            const lastName = form.lastName.value.trim();
+            const email = form.email.value.trim();
+            const password = form.password.value;
+            const ageRaw = form.age.value.trim();
+            const age = ageRaw === '' ? NaN : Number(ageRaw);
+
+            if (!firstName) {
+                errors.firstName = 'First name is required';
+            } else if (firstName.length < 2 || firstName.length > 50) {
+                errors.firstName = 'First name must be between 2 and 50 characters';
+            }
+
+            if (!lastName) {
+                errors.lastName = 'Last name is required';
+            } else if (lastName.length < 2 || lastName.length > 50) {
+                errors.lastName = 'Last name must be between 2 and 50 characters';
+            }
+
+            if (!email) {
+                errors.email = 'Email is required';
+            } else if (!EMAIL_REGEX.test(email)) {
+                errors.email = 'Please provide a valid email address';
+            }
+
+            if (!password) {
+                errors.password = 'Password is required';
+            } else if (password.length < 6 || password.length > 100) {
+                errors.password = 'Password must be at least 6 characters';
+            }
+
+            if (ageRaw === '' || Number.isNaN(age) || !Number.isInteger(age)) {
+                errors.age = 'Age is required';
+            } else if (age < 18) {
+                errors.age = 'User must be at least 18 years old';
+            } else if (age > 120) {
+                errors.age = 'Age cannot exceed 120';
+            }
+
+            return errors;
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const alertBox = document.getElementById('loginAlert');
+            alertBox.classList.remove('show');
+
+            const formData = new URLSearchParams(new FormData(e.target));
+            const res = await fetch('/api/auth/login', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (res.ok) {
+                window.location.href = '/index.html';
+            } else {
+                const data = await res.json();
+                alertBox.textContent = data.message || 'Login failed';
+                alertBox.classList.add('show');
+            }
+        });
+
+        document.getElementById('openRegisterFromLogin').addEventListener('click', (e) => {
+            e.preventDefault();
+            const form = document.getElementById('registerForm');
+            form.reset();
+            clearRegisterErrors(form);
+            const alert = document.getElementById('regGeneralAlert');
+            alert.className = 'alert';
+            document.getElementById('registerModal').classList.add('open');
+        });
+
+        document.querySelectorAll('[data-close]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById(btn.dataset.close).classList.remove('open');
+            });
+        });
+
+        document.querySelectorAll('#registerForm input').forEach(input => {
+            input.addEventListener('input', () => {
+                input.classList.remove('input-error');
+                const errSpan = document.querySelector(`#registerForm [data-error="${input.name}"]`);
+                if (errSpan) errSpan.textContent = '';
+            });
+        });
+
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            clearRegisterErrors(form);
+            const alertBox = document.getElementById('regGeneralAlert');
+            alertBox.className = 'alert';
+
+            const clientErrors = validateRegistration(form);
+            if (Object.keys(clientErrors).length > 0) {
+                alertBox.textContent = 'Please fix the highlighted fields.';
+                alertBox.className = 'alert alert-danger show';
+                showRegisterErrors(form, clientErrors);
+                return;
+            }
+
+            const payload = {
+                firstName: form.firstName.value.trim(),
+                lastName: form.lastName.value.trim(),
+                email: form.email.value.trim(),
+                password: form.password.value,
+                age: parseInt(form.age.value, 10)
+            };
+
+            const res = await fetch('/api/users/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+            if (res.ok) {
+                alertBox.textContent = 'Registration successful! An Admin must enable your account before you can log in.';
+                alertBox.className = 'alert alert-success show';
+                form.reset();
+            } else {
+                alertBox.textContent = data.message || 'Please fix the errors below.';
+                alertBox.className = 'alert alert-danger show';
+                showRegisterErrors(form, data.errors);
+            }
+        });
+    </script>
+</body>
+</html>
